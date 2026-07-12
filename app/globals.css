@@ -48,6 +48,17 @@
   --radius-2xl: calc(var(--radius) * 1.8);
   --radius-3xl: calc(var(--radius) * 2.2);
   --radius-4xl: calc(var(--radius) * 2.6);
+
+  /* Studio dashboard — warm editorial palette (light, independent of the dark cyberpunk theme) */
+  --color-studio-bg: #f9f7f2;
+  --color-studio-surface: #ffffff;
+  --color-studio-ink: #2d2d2d;
+  --color-studio-gray: #6b6b6b;
+  --color-studio-muted: #8a8a82;
+  --color-studio-subtle: #a5a59c;
+  --color-studio-line: #ece6da;
+  --color-studio-hover: #f1ece3;
+  --color-studio-gold: #d4af37;
 }
 
 :root {
@@ -187,5 +198,26 @@
     transform: translateY(-8px);
     border-color: rgba(0, 240, 255, 0.7);
     box-shadow: 0 0 24px rgba(0, 240, 255, 0.35), 0 12px 40px rgba(0, 0, 0, 0.6);
+  }
+
+  /* Studio dashboard — soft floating shadows + amber-gold hover gloss */
+  .shadow-soft {
+    box-shadow: 0 1px 3px rgba(45, 45, 45, 0.04), 0 10px 30px -14px rgba(45, 45, 45, 0.16);
+  }
+  .card-float {
+    transition: transform 0.3s ease, box-shadow 0.3s ease;
+  }
+  .card-float:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 10px 34px -10px rgba(212, 175, 55, 0.32), 0 4px 14px rgba(45, 45, 45, 0.06);
+  }
+  .amber-avatar-ring {
+    box-shadow: 0 0 0 2px #f9f7f2, 0 0 0 3.5px rgba(212, 175, 55, 0.7);
+  }
+  .amber-gloss {
+    transition: color 0.25s ease, background-color 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
+  }
+  .amber-gloss:hover {
+    color: #d4af37;
   }
 }

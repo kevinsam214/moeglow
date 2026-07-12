@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import { Sparkles } from 'lucide-react'
 
 export function Navbar() {
@@ -16,18 +17,18 @@ export function Navbar() {
 
         {/* Actions */}
         <div className="flex items-center gap-3 sm:gap-4">
-          <button
-            type="button"
+          <Link
+            href="/login"
             className="rounded-lg px-3 py-2 text-sm font-medium text-tech-gray transition-colors hover:text-foreground"
           >
             登入基地
-          </button>
-          <button
-            type="button"
+          </Link>
+          <Link
+            href="/signup"
             className="glow-purple-blue rounded-lg bg-gradient-to-r from-accent to-primary px-4 py-2 text-sm font-semibold text-background transition-all duration-300 hover:brightness-110 sm:px-5"
           >
             成為騎士
-          </button>
+          </Link>
         </div>
       </nav>
     </header>
