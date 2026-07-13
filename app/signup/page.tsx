@@ -8,27 +8,28 @@ import { createClient } from '@/lib/supabase/client'
 
 export default function SignupPage() {
   const [showPassword, setShowPassword] = useState(false)
+  const [username, setUsername] = useState('')
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
   const [loading, setLoading] = useState(false)
   const [message, setMessage] = useState<{ type: 'error' | 'success'; text: string } | null>(
     null,
   )
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+    // Stop the browser's native GET submit so credentials never land in the
+    // URL. The inputs are controlled and have no `name`, so even a native
+    // submit could not serialize them into the query string.
     e.preventDefault()
     setMessage(null)
     setLoading(true)
 
-    const form = new FormData(e.currentTarget)
-    const username = String(form.get('username') ?? '').trim()
-    const email = String(form.get('email') ?? '').trim()
-    const password = String(form.get('password') ?? '')
-
     const supabase = createClient()
     const { data, error } = await supabase.auth.signUp({
-      email,
+      email: email.trim(),
       password,
       options: {
-        data: { username },
+        data: { username: username.trim() },
         emailRedirectTo:
           typeof window !== 'undefined' ? `${window.location.origin}/login` : undefined,
       },
@@ -109,10 +110,11 @@ export default function SignupPage() {
                 />
                 <input
                   id="username"
-                  name="username"
                   type="text"
                   required
                   autoComplete="username"
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
                   placeholder="knight_001"
                   className="w-full rounded-lg border border-input bg-secondary/50 py-3 pl-10 pr-3 text-sm text-foreground placeholder:text-tech-gray/60 transition-all focus:border-primary/70 focus:outline-none focus:ring-2 focus:ring-primary/30"
                 />
@@ -131,10 +133,11 @@ export default function SignupPage() {
                 />
                 <input
                   id="email"
-                  name="email"
                   type="email"
                   required
                   autoComplete="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
                   placeholder="knight@moeglow.gg"
                   className="w-full rounded-lg border border-input bg-secondary/50 py-3 pl-10 pr-3 text-sm text-foreground placeholder:text-tech-gray/60 transition-all focus:border-primary/70 focus:outline-none focus:ring-2 focus:ring-primary/30"
                 />
@@ -153,11 +156,12 @@ export default function SignupPage() {
                 />
                 <input
                   id="password"
-                  name="password"
                   type={showPassword ? 'text' : 'password'}
                   required
                   minLength={6}
                   autoComplete="new-password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
                   className="w-full rounded-lg border border-input bg-secondary/50 py-3 pl-10 pr-11 text-sm text-foreground placeholder:text-tech-gray/60 transition-all focus:border-primary/70 focus:outline-none focus:ring-2 focus:ring-primary/30"
                 />

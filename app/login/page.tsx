@@ -3,27 +3,30 @@
 import type React from 'react'
 import { useState } from 'react'
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
 import { Sparkles, Mail, Lock, Eye, EyeOff } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 
 export default function LoginPage() {
-  const router = useRouter()
   const [showPassword, setShowPassword] = useState(false)
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+    // Stop the browser's native GET submit. Without this the form navigates to
+    // /login?email=...&password=..., leaking credentials into the URL. As a
+    // second line of defense the inputs are controlled and have no `name`, so
+    // even a native submit could not serialize the values into the query string.
     e.preventDefault()
     setError(null)
     setLoading(true)
 
-    const form = new FormData(e.currentTarget)
-    const email = String(form.get('email') ?? '').trim()
-    const password = String(form.get('password') ?? '')
-
     const supabase = createClient()
-    const { error } = await supabase.auth.signInWithPassword({ email, password })
+    const { error } = await supabase.auth.signInWithPassword({
+      email: email.trim(),
+      password,
+    })
 
     if (error) {
       setLoading(false)
@@ -31,9 +34,11 @@ export default function LoginPage() {
       return
     }
 
-    // Session cookies are set; refresh so the proxy sees the new auth state.
-    router.push('/studio')
-    router.refresh()
+    // Full navigation (not router.push) guarantees the server — the proxy and
+    // the /studio server component — receives the freshly written auth cookie
+    // on the first attempt. This fixes the "must click twice / refresh" bug,
+    // which was client-side navigation racing the cookie write.
+    window.location.assign('/studio')
   }
 
   return (
@@ -93,10 +98,11 @@ export default function LoginPage() {
                 />
                 <input
                   id="email"
-                  name="email"
                   type="email"
                   required
                   autoComplete="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
                   placeholder="knight@moeglow.gg"
                   className="w-full rounded-lg border border-input bg-secondary/50 py-3 pl-10 pr-3 text-sm text-foreground placeholder:text-tech-gray/60 transition-all focus:border-primary/70 focus:outline-none focus:ring-2 focus:ring-primary/30"
                 />
@@ -123,10 +129,11 @@ export default function LoginPage() {
                 />
                 <input
                   id="password"
-                  name="password"
                   type={showPassword ? 'text' : 'password'}
                   required
                   autoComplete="current-password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
                   className="w-full rounded-lg border border-input bg-secondary/50 py-3 pl-10 pr-11 text-sm text-foreground placeholder:text-tech-gray/60 transition-all focus:border-primary/70 focus:outline-none focus:ring-2 focus:ring-primary/30"
                 />
