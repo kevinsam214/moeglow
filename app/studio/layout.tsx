@@ -17,11 +17,27 @@ export default async function StudioLayout({ children }: { children: React.React
     redirect('/login')
   }
 
-  const { data: profile } = await supabase
+  let { data: profile } = await supabase
     .from('users')
     .select('username, email, avatar_url')
     .eq('id', user.id)
-    .single()
+    .maybeSingle()
+
+  // Self-heal: accounts created before the signup trigger existed have no
+  // profile row. Create it once here (RLS insert policy allows own row only).
+  if (!profile) {
+    const fallbackName =
+      (user.user_metadata?.username as string | undefined) ??
+      user.email?.split('@')[0] ??
+      null
+    const { data: created } = await supabase
+      .from('users')
+      .insert({ id: user.id, email: user.email ?? '', username: fallbackName })
+      .select('username, email, avatar_url')
+      .maybeSingle()
+    profile =
+      created ?? { username: fallbackName, email: user.email ?? '', avatar_url: null }
+  }
 
   const sidebarUser = {
     name: profile?.username ?? user.email?.split('@')[0] ?? '騎士',

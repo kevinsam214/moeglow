@@ -116,72 +116,90 @@ function ProfileForm({ initial }: { initial: ProfileInitial }) {
     setPreviewUrl(URL.createObjectURL(file))
   }
 
-  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault()
+  async function handleSubmit(e?: React.FormEvent<HTMLFormElement>) {
+    // May be called from the form's onSubmit (Enter key) or the button onClick.
+    e?.preventDefault()
     setMessage(null)
     setLoading(true)
 
-    const supabase = createClient()
-    let avatarUrl = initial.avatarUrl
+    try {
+      const supabase = createClient()
+      let avatarUrl = initial.avatarUrl
 
-    // 1) If a new avatar was picked, upload it to Storage first. Path is namespaced
-    //    by user id so the storage RLS policy ("own folder only") allows the write.
-    if (selectedFile) {
-      const path = `${initial.id}/avatar`
-      const { error: uploadError } = await supabase.storage
-        .from('avatars')
-        .upload(path, selectedFile, { upsert: true, contentType: selectedFile.type })
+      // 1) If a new avatar was picked, upload it to Storage first. Path is namespaced
+      //    by user id so the storage RLS policy ("own folder only") allows the write.
+      if (selectedFile) {
+        const path = `${initial.id}/avatar`
+        const { error: uploadError } = await supabase.storage
+          .from('avatars')
+          .upload(path, selectedFile, { upsert: true, contentType: selectedFile.type })
 
-      if (uploadError) {
-        setLoading(false)
-        setMessage({ type: 'error', text: `頭像上傳失敗：${uploadError.message}` })
+        if (uploadError) {
+          setMessage({ type: 'error', text: `頭像上傳失敗：${uploadError.message}` })
+          return
+        }
+
+        const {
+          data: { publicUrl },
+        } = supabase.storage.from('avatars').getPublicUrl(path)
+        // Cache-bust so the CDN-cached old image is replaced everywhere immediately.
+        avatarUrl = `${publicUrl}?v=${Date.now()}`
+      }
+
+      // 2) Display name + avatar URL live on the public.users profile row (RLS: own row).
+      //    .select() so we can confirm a row was actually updated (RLS silently
+      //    matches 0 rows otherwise, which would look like a no-op).
+      const { data: updated, error: profileError } = await supabase
+        .from('users')
+        .update({ username: displayName.trim(), avatar_url: avatarUrl })
+        .eq('id', initial.id)
+        .select('id')
+
+      if (profileError) {
+        setMessage({ type: 'error', text: profileError.message })
+        return
+      }
+      if (!updated || updated.length === 0) {
+        setMessage({
+          type: 'error',
+          text: '找不到你的個人資料列，無法儲存（請確認 public.users 是否有你的資料）。',
+        })
         return
       }
 
-      const {
-        data: { publicUrl },
-      } = supabase.storage.from('avatars').getPublicUrl(path)
-      // Cache-bust so the CDN-cached old image is replaced everywhere immediately.
-      avatarUrl = `${publicUrl}?v=${Date.now()}`
-    }
+      // 3) Country goes into auth user_metadata (no schema change needed); email
+      //    change is applied only when it actually changed (triggers a confirm mail).
+      const emailChanged = email.trim() !== initial.email
+      const { error: authError } = await supabase.auth.updateUser({
+        data: { country },
+        ...(emailChanged ? { email: email.trim() } : {}),
+      })
 
-    // 2) Display name + avatar URL live on the public.users profile row (RLS: own row).
-    const { error: profileError } = await supabase
-      .from('users')
-      .update({ username: displayName.trim(), avatar_url: avatarUrl })
-      .eq('id', initial.id)
+      if (authError) {
+        setMessage({ type: 'error', text: authError.message })
+        return
+      }
 
-    if (profileError) {
+      setSelectedFile(null)
+      // Re-render server components (layout sidebar + studio header) with new data.
+      router.refresh()
+
+      setMessage({
+        type: 'success',
+        text: emailChanged
+          ? '已儲存。變更電子郵件需至新信箱點擊確認信後才會生效。'
+          : '變更已儲存。',
+      })
+    } catch (err) {
+      // Surface anything that would otherwise become a silent unhandled rejection.
+      console.error('[settings] save failed:', err)
+      setMessage({
+        type: 'error',
+        text: err instanceof Error ? err.message : '儲存時發生未預期的錯誤。',
+      })
+    } finally {
       setLoading(false)
-      setMessage({ type: 'error', text: profileError.message })
-      return
     }
-
-    // 3) Country goes into auth user_metadata (no schema change needed); email
-    //    change is applied only when it actually changed (triggers a confirm mail).
-    const emailChanged = email.trim() !== initial.email
-    const { error: authError } = await supabase.auth.updateUser({
-      data: { country },
-      ...(emailChanged ? { email: email.trim() } : {}),
-    })
-
-    setLoading(false)
-
-    if (authError) {
-      setMessage({ type: 'error', text: authError.message })
-      return
-    }
-
-    setSelectedFile(null)
-    // Re-render server components (layout sidebar + studio header) with new data.
-    router.refresh()
-
-    setMessage({
-      type: 'success',
-      text: emailChanged
-        ? '已儲存。變更電子郵件需至新信箱點擊確認信後才會生效。'
-        : '變更已儲存。',
-    })
   }
 
   return (
@@ -316,7 +334,8 @@ function ProfileForm({ initial }: { initial: ProfileInitial }) {
           <span />
         )}
         <button
-          type="submit"
+          type="button"
+          onClick={() => handleSubmit()}
           disabled={loading}
           className="amber-gloss shrink-0 rounded-full bg-studio-gold px-6 py-2.5 text-sm font-semibold text-white shadow-soft transition-all hover:brightness-105 hover:shadow-[0_8px_20px_-6px_rgba(212,175,55,0.7)] disabled:cursor-not-allowed disabled:opacity-60"
         >
