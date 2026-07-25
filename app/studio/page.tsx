@@ -1,4 +1,5 @@
 import Image from 'next/image'
+import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { Search, Bell } from 'lucide-react'
 import { createClient } from '@/lib/supabase/server'
@@ -106,7 +107,11 @@ export default async function StudioPage() {
                 <Bell className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
               </button>
 
-              <span className="amber-avatar-ring relative h-10 w-10 shrink-0 overflow-hidden rounded-full">
+              <Link
+                href="/studio/settings"
+                aria-label="帳號設定"
+                className="amber-avatar-ring relative h-10 w-10 shrink-0 overflow-hidden rounded-full"
+              >
                 <Image
                   src="/avatar-2.png"
                   alt="我的頭像"
@@ -114,7 +119,7 @@ export default async function StudioPage() {
                   className="object-cover"
                   sizes="40px"
                 />
-              </span>
+              </Link>
             </div>
           </header>
 
