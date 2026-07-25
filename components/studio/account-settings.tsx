@@ -3,9 +3,13 @@
 import type React from 'react'
 import { useRef, useState } from 'react'
 import Image from 'next/image'
+import { useRouter } from 'next/navigation'
 import { User, Mail, Globe, Camera } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { createClient } from '@/lib/supabase/client'
+
+const MAX_AVATAR_BYTES = 2 * 1024 * 1024 // 2 MB — matches the storage bucket limit
+const ALLOWED_AVATAR_TYPES = ['image/png', 'image/jpeg', 'image/webp']
 
 type ProfileInitial = {
   id: string
@@ -82,11 +86,13 @@ export function AccountSettings({ initial }: { initial: ProfileInitial }) {
 }
 
 function ProfileForm({ initial }: { initial: ProfileInitial }) {
+  const router = useRouter()
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [displayName, setDisplayName] = useState(initial.displayName)
   const [email, setEmail] = useState(initial.email)
   const [country, setCountry] = useState(initial.country)
   const [previewUrl, setPreviewUrl] = useState<string | null>(initial.avatarUrl)
+  const [selectedFile, setSelectedFile] = useState<File | null>(null)
   const [loading, setLoading] = useState(false)
   const [message, setMessage] = useState<{ type: 'error' | 'success'; text: string } | null>(
     null,
@@ -94,7 +100,20 @@ function ProfileForm({ initial }: { initial: ProfileInitial }) {
 
   function handleAvatarChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]
-    if (file) setPreviewUrl(URL.createObjectURL(file))
+    if (!file) return
+
+    if (!ALLOWED_AVATAR_TYPES.includes(file.type)) {
+      setMessage({ type: 'error', text: '頭像僅支援 PNG、JPEG 或 WebP 格式。' })
+      return
+    }
+    if (file.size > MAX_AVATAR_BYTES) {
+      setMessage({ type: 'error', text: '頭像檔案不可超過 2 MB。' })
+      return
+    }
+
+    setMessage(null)
+    setSelectedFile(file)
+    setPreviewUrl(URL.createObjectURL(file))
   }
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
@@ -103,11 +122,33 @@ function ProfileForm({ initial }: { initial: ProfileInitial }) {
     setLoading(true)
 
     const supabase = createClient()
+    let avatarUrl = initial.avatarUrl
 
-    // 1) Display name lives on the public.users profile row (RLS: own row only).
+    // 1) If a new avatar was picked, upload it to Storage first. Path is namespaced
+    //    by user id so the storage RLS policy ("own folder only") allows the write.
+    if (selectedFile) {
+      const path = `${initial.id}/avatar`
+      const { error: uploadError } = await supabase.storage
+        .from('avatars')
+        .upload(path, selectedFile, { upsert: true, contentType: selectedFile.type })
+
+      if (uploadError) {
+        setLoading(false)
+        setMessage({ type: 'error', text: `頭像上傳失敗：${uploadError.message}` })
+        return
+      }
+
+      const {
+        data: { publicUrl },
+      } = supabase.storage.from('avatars').getPublicUrl(path)
+      // Cache-bust so the CDN-cached old image is replaced everywhere immediately.
+      avatarUrl = `${publicUrl}?v=${Date.now()}`
+    }
+
+    // 2) Display name + avatar URL live on the public.users profile row (RLS: own row).
     const { error: profileError } = await supabase
       .from('users')
-      .update({ username: displayName.trim() })
+      .update({ username: displayName.trim(), avatar_url: avatarUrl })
       .eq('id', initial.id)
 
     if (profileError) {
@@ -116,7 +157,7 @@ function ProfileForm({ initial }: { initial: ProfileInitial }) {
       return
     }
 
-    // 2) Country goes into auth user_metadata (no schema change needed); email
+    // 3) Country goes into auth user_metadata (no schema change needed); email
     //    change is applied only when it actually changed (triggers a confirm mail).
     const emailChanged = email.trim() !== initial.email
     const { error: authError } = await supabase.auth.updateUser({
@@ -130,6 +171,10 @@ function ProfileForm({ initial }: { initial: ProfileInitial }) {
       setMessage({ type: 'error', text: authError.message })
       return
     }
+
+    setSelectedFile(null)
+    // Re-render server components (layout sidebar + studio header) with new data.
+    router.refresh()
 
     setMessage({
       type: 'success',
@@ -173,7 +218,7 @@ function ProfileForm({ initial }: { initial: ProfileInitial }) {
         <div>
           <p className="text-sm font-medium text-studio-ink">大頭貼</p>
           <p className="mt-0.5 text-xs text-studio-muted">
-            點擊相機圖示選擇新圖片預覽（儲存至雲端功能即將推出）。
+            點擊相機圖示選擇圖片，按「儲存變更」後上傳。PNG／JPEG／WebP，上限 2 MB。
           </p>
         </div>
       </div>

@@ -13,6 +13,10 @@ const nextConfig = {
   },
   images: {
     unoptimized: true,
+    remotePatterns: [
+      // Supabase Storage public URLs (e.g. avatar uploads)
+      { protocol: 'https', hostname: '**.supabase.co' },
+    ],
   },
 }
 

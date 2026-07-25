@@ -8,7 +8,7 @@ import { cn } from '@/lib/utils'
 import { signOut } from '@/app/studio/actions'
 
 type StudioSidebarProps = {
-  user: { name: string; email: string }
+  user: { name: string; email: string; avatarUrl?: string | null }
 }
 
 const NAV_ITEMS = [
@@ -79,7 +79,13 @@ export function StudioSidebar({ user }: StudioSidebarProps) {
           className="amber-gloss flex min-w-0 flex-1 items-center gap-3 rounded-xl px-2 py-2 hover:bg-studio-hover"
         >
           <span className="relative h-10 w-10 shrink-0 overflow-hidden rounded-full">
-            <Image src="/avatar-2.png" alt="我的頭像" fill className="object-cover" sizes="40px" />
+            <Image
+              src={user.avatarUrl || '/avatar-2.png'}
+              alt="我的頭像"
+              fill
+              className="object-cover"
+              sizes="40px"
+            />
           </span>
           <div className="min-w-0">
             <p className="truncate text-sm font-medium text-studio-ink">{user.name}</p>
