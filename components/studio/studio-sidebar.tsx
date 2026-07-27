@@ -26,7 +26,7 @@ export function StudioSidebar({ user }: StudioSidebarProps) {
   return (
     <div className="flex h-full flex-col px-5 py-7">
       {/* Logo */}
-      <Link href="/" className="flex items-center gap-2 px-2" aria-label="MoeGlow 首頁">
+      <Link href="/studio" className="flex items-center gap-2 px-2" aria-label="MoeGlow 應援基地">
         <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-studio-gold/12 text-studio-gold">
           <Sparkles className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
         </span>

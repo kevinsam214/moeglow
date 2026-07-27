@@ -68,9 +68,13 @@ export default async function StudioPage() {
       {/* Frosted top bar */}
       <header className="sticky top-0 z-30 border-b border-studio-line/70 bg-studio-bg/70 backdrop-blur-xl">
         <div className="flex h-16 items-center gap-4 px-5 sm:px-8">
-          <span className="font-serif text-lg font-bold text-studio-ink lg:hidden">
+          <Link
+            href="/studio"
+            aria-label="MoeGlow 應援基地"
+            className="font-serif text-lg font-bold text-studio-ink lg:hidden"
+          >
             MoeGlow<span className="text-studio-gold">.</span>
-          </span>
+          </Link>
 
           <div className="relative ml-auto w-full max-w-sm">
             <Search
