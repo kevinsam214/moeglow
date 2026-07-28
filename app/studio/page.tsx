@@ -3,44 +3,9 @@ import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { Search, Bell } from 'lucide-react'
 import { createClient } from '@/lib/supabase/server'
-import { FeedPost, type FeedPostData } from '@/components/studio/feed-post'
+import { CreatePost } from '@/components/studio/create-post'
+import { PostCard, type StudioPost } from '@/components/studio/post-card'
 import { PromoCard } from '@/components/studio/promo-card'
-
-const FEED_POSTS: FeedPostData[] = [
-  {
-    author: 'Lily Flute 長笛姐姐',
-    avatar: '/avatar-1.png',
-    time: '19 小時前',
-    tag: '全新作品',
-    image: '/art-1.png',
-    title: '間奏猜歌：這次的旋律，你還聽得出來嗎？',
-    excerpt: '本月為贊助者獻上一段全新的長笛即興演奏，收錄於幕後練習室的清晨光線之中。',
-    likes: 128,
-    comments: 24,
-  },
-  {
-    author: 'Maplestar',
-    avatar: '/avatar-2.png',
-    time: '1 天前',
-    tag: '線稿手記',
-    image: '/art-2.png',
-    title: '新角色設定：她的第一版草稿與情緒筆記',
-    excerpt: '從一條線開始，記錄角色從模糊到清晰的過程。這次公開三張未曾發表的細節手稿。',
-    likes: 342,
-    comments: 58,
-  },
-  {
-    author: '林澄 Lin Cheng',
-    avatar: '/avatar-3.png',
-    time: '2 天前',
-    tag: '工作室日常',
-    image: '/art-3.png',
-    title: '晨光裡的一次厚塗練習',
-    excerpt: '把一個安靜的早晨，用一幅厚塗鋪陳氛圍——對我而言，這是一場安靜的儀式。',
-    likes: 219,
-    comments: 41,
-  },
-]
 
 const STACK_AVATARS = ['/avatar-1.png', '/avatar-3.png', '/avatar-2.png']
 
@@ -62,6 +27,14 @@ export default async function StudioPage() {
     .single()
 
   const avatarUrl = profile?.avatar_url ?? '/avatar-2.png'
+
+  const { data: posts } = await supabase
+    .from('posts')
+    .select('id, caption, media_url, media_type, visibility, created_at, author:users(username, avatar_url)')
+    .order('created_at', { ascending: false })
+    .limit(50)
+
+  const feed = (posts ?? []) as unknown as StudioPost[]
 
   return (
     <>
@@ -126,11 +99,23 @@ export default async function StudioPage() {
           <p className="text-sm text-studio-muted">來自你所供養的創作者，最新的秘密草稿與作品</p>
         </div>
 
-        <div className="flex flex-col gap-7">
-          {FEED_POSTS.map((post) => (
-            <FeedPost key={post.title} post={post} />
-          ))}
-        </div>
+        {/* Publish trigger (desktop button + mobile FAB + modal) */}
+        <CreatePost userId={user.id} />
+
+        {feed.length > 0 ? (
+          <div className="flex flex-col gap-7">
+            {feed.map((post) => (
+              <PostCard key={post.id} post={post} />
+            ))}
+          </div>
+        ) : (
+          <div className="rounded-2xl bg-studio-surface p-10 text-center shadow-soft">
+            <p className="font-serif text-lg font-bold text-studio-ink">還沒有任何貼文</p>
+            <p className="mt-2 text-sm text-studio-muted">
+              點擊「發布新貼文」，成為第一個分享作品的人吧！
+            </p>
+          </div>
+        )}
       </main>
 
       <PromoCard />
