@@ -3,7 +3,8 @@ import Link from 'next/link'
 import { Lock, Globe } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { DeletePostButton } from '@/components/studio/delete-post-button'
-import type { FeedPost } from '@/lib/posts'
+import { UnlockButton } from '@/components/studio/unlock-button'
+import { creatorFromPost, type FeedPost } from '@/lib/posts'
 
 export type { FeedPost }
 
@@ -154,12 +155,7 @@ function LockedBody({ post, authorName }: { post: FeedPost; authorName: string }
           </p>
         </div>
 
-        <Link
-          href={`/studio/profile/${post.author_id}`}
-          className="amber-gloss rounded-full bg-studio-gold px-5 py-2.5 text-sm font-semibold text-white shadow-soft transition-all hover:brightness-105 hover:shadow-[0_8px_20px_-6px_rgba(212,175,55,0.7)]"
-        >
-          成為榮譽騎士解鎖
-        </Link>
+        <UnlockButton creator={creatorFromPost(post)} />
       </div>
     </div>
   )

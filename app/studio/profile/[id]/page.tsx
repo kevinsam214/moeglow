@@ -24,7 +24,7 @@ export default async function CreatorProfilePage({
 
   const { data: profile } = await supabase
     .from('users')
-    .select('id, username, avatar_url, bio')
+    .select('id, username, avatar_url, bio, membership_price')
     .eq('id', id)
     .maybeSingle()
 
@@ -74,7 +74,15 @@ export default async function CreatorProfilePage({
               </span>
               {!isSelf && (
                 <div className="ml-auto pb-1">
-                  <SubscribeButton creatorId={profile.id} initialSubscribed={subscribed} />
+                  <SubscribeButton
+                    creator={{
+                      id: profile.id,
+                      name,
+                      avatarUrl: profile.avatar_url,
+                      price: profile.membership_price,
+                    }}
+                    initialSubscribed={subscribed}
+                  />
                 </div>
               )}
             </div>

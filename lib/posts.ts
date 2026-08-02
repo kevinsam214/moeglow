@@ -15,6 +15,7 @@ type FeedPostRow = {
   has_media: boolean
   author_username: string | null
   author_avatar_url: string | null
+  author_membership_price: number
   unlocked: boolean
   caption: string | null
   media_path: string | null
@@ -22,6 +23,23 @@ type FeedPostRow = {
 
 /** What the UI consumes: the same row with media_path resolved to a URL. */
 export type FeedPost = Omit<FeedPostRow, 'media_path'> & { media_url: string | null }
+
+/** The creator identity an unlock modal needs, from wherever it is rendered. */
+export type CreatorSummary = {
+  id: string
+  name: string
+  avatarUrl: string | null
+  price: number
+}
+
+export function creatorFromPost(post: FeedPost): CreatorSummary {
+  return {
+    id: post.author_id,
+    name: post.author_username ?? '創作者',
+    avatarUrl: post.author_avatar_url,
+    price: post.author_membership_price,
+  }
+}
 
 /**
  * Load the feed through public.feed_posts and mint signed URLs for whatever
@@ -40,7 +58,7 @@ export async function loadFeed(
   let query = supabase
     .from('feed_posts')
     .select(
-      'id, author_id, visibility, created_at, media_type, has_media, author_username, author_avatar_url, unlocked, caption, media_path',
+      'id, author_id, visibility, created_at, media_type, has_media, author_username, author_avatar_url, author_membership_price, unlocked, caption, media_path',
     )
     .order('created_at', { ascending: false })
     .limit(limit)

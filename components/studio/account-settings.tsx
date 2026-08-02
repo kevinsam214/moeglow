@@ -4,7 +4,7 @@ import type React from 'react'
 import { useRef, useState } from 'react'
 import Image from 'next/image'
 import { useRouter } from 'next/navigation'
-import { User, Mail, Globe, Camera } from 'lucide-react'
+import { User, Mail, Globe, Camera, Crown } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { createClient } from '@/lib/supabase/client'
 
@@ -18,6 +18,7 @@ type ProfileInitial = {
   country: string
   avatarUrl: string | null
   bio: string
+  membershipPrice: number
 }
 
 const TABS = [
@@ -91,6 +92,8 @@ function ProfileForm({ initial }: { initial: ProfileInitial }) {
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [displayName, setDisplayName] = useState(initial.displayName)
   const [bio, setBio] = useState(initial.bio)
+  // Held as a string so the field can be cleared while typing; parsed on save.
+  const [membershipPrice, setMembershipPrice] = useState(String(initial.membershipPrice))
   const [email, setEmail] = useState(initial.email)
   const [country, setCountry] = useState(initial.country)
   const [previewUrl, setPreviewUrl] = useState<string | null>(initial.avatarUrl)
@@ -122,6 +125,13 @@ function ProfileForm({ initial }: { initial: ProfileInitial }) {
     // May be called from the form's onSubmit (Enter key) or the button onClick.
     e?.preventDefault()
     setMessage(null)
+
+    const price = Number(membershipPrice)
+    if (!Number.isInteger(price) || price < 0) {
+      setMessage({ type: 'error', text: '榮譽騎士月費必須是 0 或正整數。' })
+      return
+    }
+
     setLoading(true)
 
     try {
@@ -153,7 +163,12 @@ function ProfileForm({ initial }: { initial: ProfileInitial }) {
       //    matches 0 rows otherwise, which would look like a no-op).
       const { data: updated, error: profileError } = await supabase
         .from('users')
-        .update({ username: displayName.trim(), avatar_url: avatarUrl, bio: bio.trim() || null })
+        .update({
+          username: displayName.trim(),
+          avatar_url: avatarUrl,
+          bio: bio.trim() || null,
+          membership_price: price,
+        })
         .eq('id', initial.id)
         .select('id')
 
@@ -278,6 +293,39 @@ function ProfileForm({ initial }: { initial: ProfileInitial }) {
           placeholder="向粉絲介紹你自己與你的創作…"
           className="w-full resize-none rounded-lg border border-studio-line bg-studio-bg px-3 py-2.5 text-sm leading-relaxed text-studio-ink placeholder:text-studio-subtle outline-none transition-colors focus:border-studio-gold/60"
         />
+      </div>
+
+      {/* Membership price */}
+      <div className="mt-5 flex flex-col gap-2">
+        <label htmlFor="membershipPrice" className="text-sm font-medium text-studio-ink">
+          榮譽騎士月費
+        </label>
+        <div className="group relative">
+          <Crown
+            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-studio-subtle transition-colors group-focus-within:text-studio-gold"
+            strokeWidth={1.75}
+            aria-hidden="true"
+          />
+          <span className="pointer-events-none absolute left-10 top-1/2 -translate-y-1/2 text-sm text-studio-muted">
+            NT$
+          </span>
+          <input
+            id="membershipPrice"
+            type="number"
+            min={0}
+            step={1}
+            inputMode="numeric"
+            value={membershipPrice}
+            onChange={(e) => setMembershipPrice(e.target.value)}
+            className="w-full rounded-lg border border-studio-line bg-studio-bg py-2.5 pl-[4.5rem] pr-14 text-sm text-studio-ink outline-none transition-colors focus:border-studio-gold/60"
+          />
+          <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-studio-muted">
+            ／月
+          </span>
+        </div>
+        <p className="text-xs leading-relaxed text-studio-muted">
+          粉絲點擊「成為榮譽騎士」時會看到這個金額，解鎖你所有限定貼文。
+        </p>
       </div>
 
       {/* Email */}

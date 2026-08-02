@@ -58,18 +58,19 @@ export function StudioSidebar({ user }: StudioSidebarProps) {
         })}
       </nav>
 
-      {/* Upgrade card */}
+      {/* Upgrade card. Memberships are per creator, so this points at the
+          directory rather than offering a global tier to upgrade to. */}
       <div className="mt-6 rounded-2xl bg-studio-hover p-4 shadow-soft">
         <p className="font-serif text-sm font-semibold text-studio-ink">升級為榮譽騎士</p>
         <p className="mt-1 text-xs leading-relaxed text-studio-muted">
-          解鎖無限供養名額與專屬語音回饋。
+          挑選你想供養的創作者，解鎖他們的限定作品與未公開草稿。
         </p>
-        <button
-          type="button"
-          className="amber-gloss mt-3 w-full rounded-full bg-studio-gold px-4 py-2 text-xs font-semibold text-white transition-all hover:brightness-105 hover:shadow-[0_6px_18px_-6px_rgba(212,175,55,0.7)]"
+        <Link
+          href="/studio/explore"
+          className="amber-gloss mt-3 block w-full rounded-full bg-studio-gold px-4 py-2 text-center text-xs font-semibold text-white transition-all hover:brightness-105 hover:shadow-[0_6px_18px_-6px_rgba(212,175,55,0.7)]"
         >
-          立即升級
-        </button>
+          探索創作者
+        </Link>
       </div>
 
       {/* Current user */}

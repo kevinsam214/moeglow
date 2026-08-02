@@ -16,7 +16,7 @@ export default async function SettingsPage() {
   // column so profiles can be readable by other users.
   const { data: profile } = await supabase
     .from('users')
-    .select('username, avatar_url, bio')
+    .select('username, avatar_url, bio, membership_price')
     .eq('id', user.id)
     .single()
 
@@ -25,6 +25,7 @@ export default async function SettingsPage() {
   const country = (user.user_metadata?.country as string | undefined) ?? ''
   const avatarUrl = profile?.avatar_url ?? null
   const bio = profile?.bio ?? ''
+  const membershipPrice = profile?.membership_price ?? 50
 
   return (
     <>
@@ -37,7 +38,7 @@ export default async function SettingsPage() {
 
       <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-8 sm:px-6">
         <AccountSettings
-          initial={{ id: user.id, displayName, email, country, avatarUrl, bio }}
+          initial={{ id: user.id, displayName, email, country, avatarUrl, bio, membershipPrice }}
         />
       </main>
     </>
