@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { Lock, Globe } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { DeletePostButton } from '@/components/studio/delete-post-button'
+import { LikeButton } from '@/components/studio/like-button'
 import { UnlockButton } from '@/components/studio/unlock-button'
 import { creatorFromPost, type FeedPost } from '@/lib/posts'
 
@@ -119,6 +120,17 @@ export function PostCard({
           )}
         </>
       )}
+
+      {/* Reactions. Present on locked posts too — the count is social proof on
+          the teaser, but the heart itself is inert until the fan subscribes. */}
+      <footer className="flex items-center border-t border-studio-line/60 px-4 py-2.5 sm:px-5">
+        <LikeButton
+          postId={post.id}
+          initialLiked={post.liked_by_viewer}
+          initialCount={post.like_count}
+          locked={locked}
+        />
+      </footer>
     </article>
   )
 }

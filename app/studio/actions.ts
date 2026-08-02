@@ -104,6 +104,81 @@ export async function deletePost(postId: string): Promise<ActionResult> {
   return { ok: true }
 }
 
+export type LikeResult =
+  | { ok: true; liked: boolean; count: number }
+  | { ok: false; error: string }
+
+/**
+ * Heart or un-heart a post, and report the resulting total.
+ *
+ * Takes the desired end state rather than "flip whatever is there": a fan
+ * double-tapping fires two overlapping requests, and a toggle-relative-to-the-
+ * database write would have them race to opposite answers. Stated as a target,
+ * each write is idempotent and the last one in wins — which is the one the fan
+ * saw last.
+ *
+ * Whether the post may be hearted at all is settled by RLS (0011): the insert
+ * policy calls can_view_post, so a members-only post cannot be liked — or have
+ * its existence confirmed — by someone who never unlocked it.
+ *
+ * No revalidatePath here. /studio and the profile pages read the session
+ * cookie, so they are dynamic and re-render on their own next visit; the
+ * returned count is what reconciles the tapping fan's own optimistic UI, and
+ * busting the route cache on every heart would cost a full feed re-render for
+ * nothing.
+ */
+export async function toggleLike(postId: string, liked: boolean): Promise<LikeResult> {
+  const supabase = await createClient()
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+
+  if (!user) {
+    return { ok: false, error: '請先登入。' }
+  }
+
+  if (liked) {
+    // ON CONFLICT DO NOTHING — re-liking an already-liked post is a no-op
+    // rather than an error, which is what makes the retry above safe.
+    const { error } = await supabase
+      .from('post_likes')
+      .upsert(
+        { post_id: postId, user_id: user.id },
+        { onConflict: 'post_id,user_id', ignoreDuplicates: true },
+      )
+
+    if (error) {
+      console.error('[like] insert failed:', error.message)
+      return { ok: false, error: '按讚失敗，請稍後再試。' }
+    }
+  } else {
+    const { error } = await supabase
+      .from('post_likes')
+      .delete()
+      .eq('post_id', postId)
+      .eq('user_id', user.id)
+
+    if (error) {
+      console.error('[like] delete failed:', error.message)
+      return { ok: false, error: '取消讚失敗，請稍後再試。' }
+    }
+  }
+
+  // Re-read rather than trusting the client's arithmetic — other fans have been
+  // hearting the same post in the meantime.
+  const { count, error: countError } = await supabase
+    .from('post_likes')
+    .select('post_id', { count: 'exact', head: true })
+    .eq('post_id', postId)
+
+  if (countError) {
+    console.error('[like] count failed:', countError.message)
+    return { ok: false, error: '按讚失敗，請稍後再試。' }
+  }
+
+  return { ok: true, liked, count: count ?? 0 }
+}
+
 /** Cancel a subscription. The row is kept so the history survives. */
 export async function unsubscribeFromCreator(creatorId: string): Promise<ActionResult> {
   const supabase = await createClient()

@@ -19,6 +19,8 @@ type FeedPostRow = {
   unlocked: boolean
   caption: string | null
   media_path: string | null
+  like_count: number
+  liked_by_viewer: boolean
 }
 
 /** What the UI consumes: the same row with media_path resolved to a URL. */
@@ -58,7 +60,7 @@ export async function loadFeed(
   let query = supabase
     .from('feed_posts')
     .select(
-      'id, author_id, visibility, created_at, media_type, has_media, author_username, author_avatar_url, author_membership_price, unlocked, caption, media_path',
+      'id, author_id, visibility, created_at, media_type, has_media, author_username, author_avatar_url, author_membership_price, unlocked, caption, media_path, like_count, liked_by_viewer',
     )
     .order('created_at', { ascending: false })
     .limit(limit)
