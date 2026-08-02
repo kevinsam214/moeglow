@@ -12,16 +12,19 @@ export default async function SettingsPage() {
     redirect('/login')
   }
 
+  // `email` comes from the auth session, not this row — 0006 revokes the
+  // column so profiles can be readable by other users.
   const { data: profile } = await supabase
     .from('users')
-    .select('username, email, avatar_url')
+    .select('username, avatar_url, bio')
     .eq('id', user.id)
     .single()
 
   const displayName = profile?.username ?? user.email?.split('@')[0] ?? ''
-  const email = profile?.email ?? user.email ?? ''
+  const email = user.email ?? ''
   const country = (user.user_metadata?.country as string | undefined) ?? ''
   const avatarUrl = profile?.avatar_url ?? null
+  const bio = profile?.bio ?? ''
 
   return (
     <>
@@ -33,7 +36,9 @@ export default async function SettingsPage() {
       </header>
 
       <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-8 sm:px-6">
-        <AccountSettings initial={{ id: user.id, displayName, email, country, avatarUrl }} />
+        <AccountSettings
+          initial={{ id: user.id, displayName, email, country, avatarUrl, bio }}
+        />
       </main>
     </>
   )

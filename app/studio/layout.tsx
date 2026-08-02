@@ -17,9 +17,11 @@ export default async function StudioLayout({ children }: { children: React.React
     redirect('/login')
   }
 
+  // `email` is deliberately not selected: 0006 revokes that column so profile
+  // rows can be readable by other users. The auth session already has it.
   let { data: profile } = await supabase
     .from('users')
-    .select('username, email, avatar_url')
+    .select('username, avatar_url')
     .eq('id', user.id)
     .maybeSingle()
 
@@ -33,15 +35,14 @@ export default async function StudioLayout({ children }: { children: React.React
     const { data: created } = await supabase
       .from('users')
       .insert({ id: user.id, email: user.email ?? '', username: fallbackName })
-      .select('username, email, avatar_url')
+      .select('username, avatar_url')
       .maybeSingle()
-    profile =
-      created ?? { username: fallbackName, email: user.email ?? '', avatar_url: null }
+    profile = created ?? { username: fallbackName, avatar_url: null }
   }
 
   const sidebarUser = {
     name: profile?.username ?? user.email?.split('@')[0] ?? '騎士',
-    email: profile?.email ?? user.email ?? '',
+    email: user.email ?? '',
     avatarUrl: profile?.avatar_url ?? null,
   }
 

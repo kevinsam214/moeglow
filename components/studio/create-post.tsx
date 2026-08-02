@@ -102,7 +102,7 @@ function ComposeModal({ userId, onClose }: { userId: string; onClose: () => void
     setLoading(true)
     try {
       const supabase = createClient()
-      let mediaUrl: string | null = null
+      let mediaPath: string | null = null
       let mediaType: 'image' | 'video' | null = null
 
       if (file && mediaKind) {
@@ -117,17 +117,16 @@ function ComposeModal({ userId, onClose }: { userId: string; onClose: () => void
           return
         }
 
-        const {
-          data: { publicUrl },
-        } = supabase.storage.from('post-media').getPublicUrl(path)
-        mediaUrl = publicUrl
+        // The in-bucket path, not a URL: post-media is private, so readers get
+        // a short-lived signed URL minted server-side at render time instead.
+        mediaPath = path
         mediaType = mediaKind
       }
 
       const { error: insertError } = await supabase.from('posts').insert({
         author_id: userId,
         caption: caption.trim() || null,
-        media_url: mediaUrl,
+        media_path: mediaPath,
         media_type: mediaType,
         visibility,
       })

@@ -3,8 +3,9 @@ import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { Search, Bell } from 'lucide-react'
 import { createClient } from '@/lib/supabase/server'
+import { loadFeed } from '@/lib/posts'
 import { CreatePost } from '@/components/studio/create-post'
-import { PostCard, type StudioPost } from '@/components/studio/post-card'
+import { PostCard } from '@/components/studio/post-card'
 import { PromoCard } from '@/components/studio/promo-card'
 
 const STACK_AVATARS = ['/avatar-1.png', '/avatar-3.png', '/avatar-2.png']
@@ -28,13 +29,9 @@ export default async function StudioPage() {
 
   const avatarUrl = profile?.avatar_url ?? '/avatar-2.png'
 
-  const { data: posts } = await supabase
-    .from('posts')
-    .select('id, caption, media_url, media_type, visibility, created_at, author:users(username, avatar_url)')
-    .order('created_at', { ascending: false })
-    .limit(50)
-
-  const feed = (posts ?? []) as unknown as StudioPost[]
+  // Members-only posts come back redacted for non-subscribers — see
+  // public.feed_posts in 0007.
+  const feed = await loadFeed(supabase)
 
   return (
     <>
@@ -105,7 +102,7 @@ export default async function StudioPage() {
         {feed.length > 0 ? (
           <div className="flex flex-col gap-7">
             {feed.map((post) => (
-              <PostCard key={post.id} post={post} />
+              <PostCard key={post.id} post={post} currentUserId={user.id} />
             ))}
           </div>
         ) : (

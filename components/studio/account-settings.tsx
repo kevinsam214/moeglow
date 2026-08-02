@@ -17,6 +17,7 @@ type ProfileInitial = {
   email: string
   country: string
   avatarUrl: string | null
+  bio: string
 }
 
 const TABS = [
@@ -89,6 +90,7 @@ function ProfileForm({ initial }: { initial: ProfileInitial }) {
   const router = useRouter()
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [displayName, setDisplayName] = useState(initial.displayName)
+  const [bio, setBio] = useState(initial.bio)
   const [email, setEmail] = useState(initial.email)
   const [country, setCountry] = useState(initial.country)
   const [previewUrl, setPreviewUrl] = useState<string | null>(initial.avatarUrl)
@@ -151,7 +153,7 @@ function ProfileForm({ initial }: { initial: ProfileInitial }) {
       //    matches 0 rows otherwise, which would look like a no-op).
       const { data: updated, error: profileError } = await supabase
         .from('users')
-        .update({ username: displayName.trim(), avatar_url: avatarUrl })
+        .update({ username: displayName.trim(), avatar_url: avatarUrl, bio: bio.trim() || null })
         .eq('id', initial.id)
         .select('id')
 
@@ -261,6 +263,21 @@ function ProfileForm({ initial }: { initial: ProfileInitial }) {
             className="w-full rounded-lg border border-studio-line bg-studio-bg py-2.5 pl-10 pr-3 text-sm text-studio-ink placeholder:text-studio-subtle outline-none transition-colors focus:border-studio-gold/60"
           />
         </div>
+      </div>
+
+      {/* Bio */}
+      <div className="mt-5 flex flex-col gap-2">
+        <label htmlFor="bio" className="text-sm font-medium text-studio-ink">
+          簡介
+        </label>
+        <textarea
+          id="bio"
+          rows={3}
+          value={bio}
+          onChange={(e) => setBio(e.target.value)}
+          placeholder="向粉絲介紹你自己與你的創作…"
+          className="w-full resize-none rounded-lg border border-studio-line bg-studio-bg px-3 py-2.5 text-sm leading-relaxed text-studio-ink placeholder:text-studio-subtle outline-none transition-colors focus:border-studio-gold/60"
+        />
       </div>
 
       {/* Email */}
