@@ -220,4 +220,31 @@
   .amber-gloss:hover {
     color: #d4af37;
   }
+
+  /* The 愛心 tap: a quick overshoot and settle, so a like feels registered. */
+  .heart-pop {
+    animation: heart-pop 0.32s ease-out;
+  }
+}
+
+@keyframes heart-pop {
+  0% {
+    transform: scale(1);
+  }
+  35% {
+    transform: scale(1.35);
+  }
+  70% {
+    transform: scale(0.92);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+/* Honour a reduced-motion preference — the fill alone carries the state. */
+@media (prefers-reduced-motion: reduce) {
+  .heart-pop {
+    animation: none;
+  }
 }

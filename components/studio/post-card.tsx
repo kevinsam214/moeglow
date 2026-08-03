@@ -1,26 +1,13 @@
 import Image from 'next/image'
 import Link from 'next/link'
 import { Lock, Globe } from 'lucide-react'
-import { cn } from '@/lib/utils'
+import { cn, timeAgo } from '@/lib/utils'
 import { DeletePostButton } from '@/components/studio/delete-post-button'
+import { PostActions } from '@/components/studio/post-actions'
 import { UnlockButton } from '@/components/studio/unlock-button'
 import { creatorFromPost, type FeedPost } from '@/lib/posts'
 
 export type { FeedPost }
-
-function timeAgo(iso: string): string {
-  const seconds = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 1000))
-  if (seconds < 60) return '剛剛'
-  const minutes = Math.floor(seconds / 60)
-  if (minutes < 60) return `${minutes} 分鐘前`
-  const hours = Math.floor(minutes / 60)
-  if (hours < 24) return `${hours} 小時前`
-  const days = Math.floor(hours / 24)
-  if (days < 30) return `${days} 天前`
-  const months = Math.floor(days / 30)
-  if (months < 12) return `${months} 個月前`
-  return `${Math.floor(months / 12)} 年前`
-}
 
 export function PostCard({
   post,
@@ -119,6 +106,18 @@ export function PostCard({
           )}
         </>
       )}
+
+      {/* Reactions and 留言區. Both totals show on locked posts — they are social
+          proof on the teaser — but neither control does anything until the fan
+          subscribes. */}
+      <PostActions
+        postId={post.id}
+        initialLiked={post.liked_by_viewer}
+        initialLikeCount={post.like_count}
+        initialCommentCount={post.comment_count}
+        currentUserId={currentUserId}
+        locked={locked}
+      />
     </article>
   )
 }
