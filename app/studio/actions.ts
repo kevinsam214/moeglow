@@ -3,6 +3,13 @@
 import { redirect } from 'next/navigation'
 import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
+import {
+  COMMENT_SELECT,
+  flattenComment,
+  loadComments,
+  type CommentRow,
+  type PostComment,
+} from '@/lib/posts'
 
 export async function signOut() {
   const supabase = await createClient()
@@ -177,6 +184,118 @@ export async function toggleLike(postId: string, liked: boolean): Promise<LikeRe
   }
 
   return { ok: true, liked, count: count ?? 0 }
+}
+
+/** Longest comment we accept. Mirrors the check constraint in 0012. */
+const MAX_COMMENT_LENGTH = 2000
+
+export type CommentsResult =
+  | { ok: true; comments: PostComment[] }
+  | { ok: false; error: string }
+
+export type AddCommentResult =
+  | { ok: true; comment: PostComment }
+  | { ok: false; error: string }
+
+/**
+ * A post's comments, fetched when the panel opens rather than with the feed.
+ *
+ * Eager-loading would put every comment of all 50 posts into the initial
+ * payload for the sake of the one thread the reader might expand. The card
+ * already has comment_count from feed_posts, which is all it needs to render
+ * the collapsed state.
+ */
+export async function fetchComments(postId: string): Promise<CommentsResult> {
+  const supabase = await createClient()
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+
+  if (!user) {
+    return { ok: false, error: '請先登入。' }
+  }
+
+  // A post the viewer cannot see yields an empty thread, not an error: RLS
+  // filters the rows out, and saying "denied" would confirm they exist.
+  return { ok: true, comments: await loadComments(supabase, postId) }
+}
+
+/**
+ * Post a comment and hand back the stored row.
+ *
+ * Returning the created comment — author profile and all — is what lets the
+ * client append it without re-fetching the thread or guessing at the timestamp
+ * the database assigned.
+ *
+ * Whether the post accepts comments at all is settled by RLS (0012): the insert
+ * policy calls can_view_post, so a members-only post cannot be commented on by
+ * someone who never unlocked it.
+ */
+export async function addComment(postId: string, body: string): Promise<AddCommentResult> {
+  const supabase = await createClient()
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+
+  if (!user) {
+    return { ok: false, error: '請先登入。' }
+  }
+
+  const trimmed = body.trim()
+  if (!trimmed) {
+    return { ok: false, error: '請先輸入留言內容。' }
+  }
+  if (trimmed.length > MAX_COMMENT_LENGTH) {
+    return { ok: false, error: `留言不可超過 ${MAX_COMMENT_LENGTH} 字。` }
+  }
+
+  const { data, error } = await supabase
+    .from('post_comments')
+    .insert({ post_id: postId, author_id: user.id, body: trimmed })
+    .select(COMMENT_SELECT)
+    .single()
+
+  if (error || !data) {
+    console.error('[comments] insert failed:', error?.message)
+    return { ok: false, error: '留言失敗，請稍後再試。' }
+  }
+
+  return { ok: true, comment: flattenComment(data as unknown as CommentRow) }
+}
+
+/**
+ * Remove a comment.
+ *
+ * Authorisation is the delete policy's job (0012): the comment's author or the
+ * owner of the post it sits under. Rather than re-checking that here, the
+ * delete asks for the removed id back — no row returned means the policy
+ * refused, which is the same answer as "it was already gone".
+ */
+export async function deleteComment(commentId: string): Promise<ActionResult> {
+  const supabase = await createClient()
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+
+  if (!user) {
+    return { ok: false, error: '請先登入。' }
+  }
+
+  const { data, error } = await supabase
+    .from('post_comments')
+    .delete()
+    .eq('id', commentId)
+    .select('id')
+
+  if (error) {
+    console.error('[comments] delete failed:', error.message)
+    return { ok: false, error: '刪除留言失敗，請稍後再試。' }
+  }
+  if (!data || data.length === 0) {
+    return { ok: false, error: '找不到留言，或你沒有權限刪除。' }
+  }
+
+  return { ok: true }
 }
 
 /** Cancel a subscription. The row is kept so the history survives. */

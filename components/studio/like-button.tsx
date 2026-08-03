@@ -2,17 +2,10 @@
 
 import { useOptimistic, useState, useTransition } from 'react'
 import { Heart } from 'lucide-react'
-import { cn } from '@/lib/utils'
+import { cn, formatCount } from '@/lib/utils'
 import { toggleLike } from '@/app/studio/actions'
 
 type LikeState = { liked: boolean; count: number }
-
-/** 9,999 stays as it is; 12,345 becomes 1.2萬 — a feed row has no room for six digits. */
-function formatCount(count: number): string {
-  if (count < 10000) return count.toLocaleString('zh-TW')
-  const wan = count / 10000
-  return `${wan >= 100 ? Math.round(wan) : wan.toFixed(1).replace(/\.0$/, '')}萬`
-}
 
 /**
  * The 愛心 on a post.
