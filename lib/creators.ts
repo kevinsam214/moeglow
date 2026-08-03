@@ -58,3 +58,56 @@ export function creatorSummaryFromRow(row: CreatorRow): CreatorSummary {
     price: row.membership_price,
   }
 }
+
+/** A row of public.my_memberships — one creator the viewer supports. */
+export type MembershipRow = {
+  id: string
+  username: string | null
+  avatar_url: string | null
+  bio: string | null
+  membership_price: number
+  status: 'active' | 'canceled' | 'expired'
+  started_at: string
+  expires_at: string | null
+  post_count: number
+  members_post_count: number
+}
+
+/** Whether a membership row still grants access right now. */
+export function isActiveMembership(row: MembershipRow): boolean {
+  if (row.status !== 'active') return false
+  return row.expires_at === null || new Date(row.expires_at) > new Date()
+}
+
+/**
+ * Every creator the viewer has ever subscribed to, newest first.
+ *
+ * Cancelled rows come back too — the caller splits them out so the page can
+ * offer them as re-subscribes rather than losing the history.
+ */
+export async function loadMyMemberships(
+  supabase: ServerClient,
+): Promise<MembershipRow[]> {
+  const { data, error } = await supabase
+    .from('my_memberships')
+    .select(
+      'id, username, avatar_url, bio, membership_price, status, started_at, expires_at, post_count, members_post_count',
+    )
+    .order('started_at', { ascending: false })
+
+  if (error) {
+    console.error('[memberships] query failed:', error.message)
+    return []
+  }
+
+  return (data ?? []) as MembershipRow[]
+}
+
+export function membershipSummary(row: MembershipRow): CreatorSummary {
+  return {
+    id: row.id,
+    name: row.username ?? '創作者',
+    avatarUrl: row.avatar_url,
+    price: row.membership_price,
+  }
+}

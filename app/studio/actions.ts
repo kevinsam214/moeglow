@@ -55,6 +55,8 @@ export async function subscribeToCreator(creatorId: string): Promise<ActionResul
   }
 
   revalidatePath('/studio')
+  revalidatePath('/studio/explore')
+  revalidatePath('/studio/following')
   revalidatePath(`/studio/profile/${creatorId}`)
   return { ok: true }
 }
@@ -100,6 +102,9 @@ export async function deletePost(postId: string): Promise<ActionResult> {
   }
 
   revalidatePath('/studio')
+  // Both surfaces show the author's post count.
+  revalidatePath('/studio/explore')
+  revalidatePath('/studio/following')
   revalidatePath(`/studio/profile/${user.id}`)
   return { ok: true }
 }
@@ -127,6 +132,8 @@ export async function unsubscribeFromCreator(creatorId: string): Promise<ActionR
   }
 
   revalidatePath('/studio')
+  revalidatePath('/studio/explore')
+  revalidatePath('/studio/following')
   revalidatePath(`/studio/profile/${creatorId}`)
   return { ok: true }
 }
