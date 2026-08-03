@@ -112,7 +112,6 @@ export function PostCard({
           subscribes. */}
       <PostActions
         postId={post.id}
-        postAuthorId={post.author_id}
         initialLiked={post.liked_by_viewer}
         initialLikeCount={post.like_count}
         initialCommentCount={post.comment_count}

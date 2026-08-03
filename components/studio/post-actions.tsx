@@ -17,7 +17,6 @@ import { CommentSection } from '@/components/studio/comment-section'
  */
 export function PostActions({
   postId,
-  postAuthorId,
   initialLiked,
   initialLikeCount,
   initialCommentCount,
@@ -25,7 +24,6 @@ export function PostActions({
   locked = false,
 }: {
   postId: string
-  postAuthorId: string
   initialLiked: boolean
   initialLikeCount: number
   initialCommentCount: number
@@ -77,7 +75,6 @@ export function PostActions({
       {open && !locked && (
         <CommentSection
           postId={postId}
-          postAuthorId={postAuthorId}
           currentUserId={currentUserId}
           onCountChange={(delta) => setCommentCount((prev) => Math.max(0, prev + delta))}
         />

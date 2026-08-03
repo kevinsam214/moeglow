@@ -29,6 +29,8 @@ export type PostComment = {
   id: string
   post_id: string
   author_id: string
+  /** NULL for a top-level comment; the comment being replied to otherwise. */
+  parent_id: string | null
   body: string
   created_at: string
   author_username: string | null
@@ -40,7 +42,8 @@ type CommentRow = Omit<PostComment, 'author_username' | 'author_avatar_url'> & {
   author: { username: string | null; avatar_url: string | null } | null
 }
 
-const COMMENT_SELECT = 'id, post_id, author_id, body, created_at, author:users(username, avatar_url)'
+const COMMENT_SELECT =
+  'id, post_id, author_id, parent_id, body, created_at, author:users(username, avatar_url)'
 
 function flattenComment(row: CommentRow): PostComment {
   const { author, ...rest } = row
@@ -52,7 +55,11 @@ function flattenComment(row: CommentRow): PostComment {
 }
 
 /**
- * One post's comments, oldest first — a thread reads top to bottom.
+ * One post's comments and replies, oldest first — a thread reads top to bottom.
+ *
+ * Both levels arrive in this single query, flat, and the UI groups them by
+ * parent_id. There are only ever two levels (0013), so a recursive read would
+ * buy nothing over sorting a flat list client-side.
  *
  * No feed_posts-style view here: post_comments RLS already returns nothing at
  * all for a post the viewer cannot see, which is the correct answer for a

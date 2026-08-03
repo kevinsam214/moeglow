@@ -221,7 +221,7 @@ export async function fetchComments(postId: string): Promise<CommentsResult> {
 }
 
 /**
- * Post a comment and hand back the stored row.
+ * Post a comment, or a reply to one, and hand back the stored row.
  *
  * Returning the created comment — author profile and all — is what lets the
  * client append it without re-fetching the thread or guessing at the timestamp
@@ -229,9 +229,15 @@ export async function fetchComments(postId: string): Promise<CommentsResult> {
  *
  * Whether the post accepts comments at all is settled by RLS (0012): the insert
  * policy calls can_view_post, so a members-only post cannot be commented on by
- * someone who never unlocked it.
+ * someone who never unlocked it. Whether parentId is a legal target is settled
+ * by the trigger in 0013 — it must be a top-level comment on this same post,
+ * which is what keeps replies exactly one level deep.
  */
-export async function addComment(postId: string, body: string): Promise<AddCommentResult> {
+export async function addComment(
+  postId: string,
+  body: string,
+  parentId?: string | null,
+): Promise<AddCommentResult> {
   const supabase = await createClient()
   const {
     data: { user },
@@ -251,25 +257,41 @@ export async function addComment(postId: string, body: string): Promise<AddComme
 
   const { data, error } = await supabase
     .from('post_comments')
-    .insert({ post_id: postId, author_id: user.id, body: trimmed })
+    .insert({
+      post_id: postId,
+      author_id: user.id,
+      parent_id: parentId ?? null,
+      body: trimmed,
+    })
     .select(COMMENT_SELECT)
     .single()
 
   if (error || !data) {
     console.error('[comments] insert failed:', error?.message)
-    return { ok: false, error: '留言失敗，請稍後再試。' }
+    return {
+      ok: false,
+      error: parentId ? '回覆失敗，請稍後再試。' : '留言失敗，請稍後再試。',
+    }
   }
 
   return { ok: true, comment: flattenComment(data as unknown as CommentRow) }
 }
 
 /**
- * Remove a comment.
+ * Remove a comment. Only ever your own.
  *
- * Authorisation is the delete policy's job (0012): the comment's author or the
- * owner of the post it sits under. Rather than re-checking that here, the
- * delete asks for the removed id back — no row returned means the policy
- * refused, which is the same answer as "it was already gone".
+ * Three independent things enforce that, deliberately: the delete policy in
+ * 0013 (`author_id = auth.uid()`), the explicit ownership check below, and the
+ * UI only rendering the control on your own rows. RLS is the one that actually
+ * cannot be bypassed — a direct POST to this action, or to PostgREST, gets the
+ * same answer as the button does — but the check here fails closed if that
+ * policy is ever loosened by mistake, and it turns a silent no-op into a clear
+ * message.
+ *
+ * Deleting a top-level comment also removes the replies underneath it, via the
+ * ON DELETE CASCADE in 0013. That is the one way someone else's words can
+ * disappear at your request, and it is the conventional meaning of deleting a
+ * comment that has been replied to.
  */
 export async function deleteComment(commentId: string): Promise<ActionResult> {
   const supabase = await createClient()
@@ -281,10 +303,23 @@ export async function deleteComment(commentId: string): Promise<ActionResult> {
     return { ok: false, error: '請先登入。' }
   }
 
+  const { data: comment } = await supabase
+    .from('post_comments')
+    .select('author_id')
+    .eq('id', commentId)
+    .maybeSingle()
+
+  if (!comment || comment.author_id !== user.id) {
+    return { ok: false, error: '找不到留言，或你只能刪除自己的留言。' }
+  }
+
+  // Still scoped to the caller in the statement itself, so the window between
+  // the check above and this delete cannot be used to remove anything else.
   const { data, error } = await supabase
     .from('post_comments')
     .delete()
     .eq('id', commentId)
+    .eq('author_id', user.id)
     .select('id')
 
   if (error) {
@@ -292,7 +327,7 @@ export async function deleteComment(commentId: string): Promise<ActionResult> {
     return { ok: false, error: '刪除留言失敗，請稍後再試。' }
   }
   if (!data || data.length === 0) {
-    return { ok: false, error: '找不到留言，或你沒有權限刪除。' }
+    return { ok: false, error: '找不到留言，或你只能刪除自己的留言。' }
   }
 
   return { ok: true }
