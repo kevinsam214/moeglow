@@ -7,6 +7,7 @@ import { useRouter } from 'next/navigation'
 import { User, Mail, Globe, Camera, Crown } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { createClient } from '@/lib/supabase/client'
+import { AccountPanel } from '@/components/studio/account-panel'
 
 const MAX_AVATAR_BYTES = 2 * 1024 * 1024 // 2 MB — matches the storage bucket limit
 const ALLOWED_AVATAR_TYPES = ['image/png', 'image/jpeg', 'image/webp']
@@ -19,6 +20,13 @@ type ProfileInitial = {
   avatarUrl: string | null
   bio: string
   membershipPrice: number
+}
+
+/** Auth-session facts the 帳戶 tab reports, none of which live on the profile row. */
+type AccountInitial = {
+  email: string
+  emailVerified: boolean
+  loginProviders: string[]
 }
 
 const TABS = [
@@ -46,7 +54,13 @@ const COUNTRIES = [
   { code: 'OTHER', name: '其他' },
 ]
 
-export function AccountSettings({ initial }: { initial: ProfileInitial }) {
+export function AccountSettings({
+  initial,
+  account,
+}: {
+  initial: ProfileInitial
+  account: AccountInitial
+}) {
   const [tab, setTab] = useState<TabId>('profile')
 
   return (
@@ -73,9 +87,17 @@ export function AccountSettings({ initial }: { initial: ProfileInitial }) {
         </nav>
       </div>
 
-      {tab === 'profile' ? (
-        <ProfileForm initial={initial} />
-      ) : (
+      {tab === 'profile' && <ProfileForm initial={initial} />}
+
+      {tab === 'account' && (
+        <AccountPanel
+          email={account.email}
+          emailVerified={account.emailVerified}
+          loginProviders={account.loginProviders}
+        />
+      )}
+
+      {tab !== 'profile' && tab !== 'account' && (
         <div className="rounded-2xl bg-studio-surface p-8 text-center shadow-soft">
           <p className="font-serif text-lg font-bold text-studio-ink">即將推出</p>
           <p className="mt-2 text-sm text-studio-muted">
