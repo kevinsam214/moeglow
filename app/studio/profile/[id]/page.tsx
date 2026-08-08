@@ -4,7 +4,7 @@ import { notFound, redirect } from 'next/navigation'
 import { ArrowLeft } from 'lucide-react'
 import { createClient } from '@/lib/supabase/server'
 import { loadFeed, isMemberOf } from '@/lib/posts'
-import { PostCard } from '@/components/studio/post-card'
+import { ProfileGallery } from '@/components/studio/profile-gallery'
 import { SubscribeButton } from '@/components/studio/subscribe-button'
 
 export default async function CreatorProfilePage({
@@ -94,19 +94,9 @@ export default async function CreatorProfilePage({
           </div>
         </section>
 
-        {/* Posts */}
-        <h3 className="mb-4 mt-8 font-serif text-lg font-bold text-studio-ink">作品與貼文</h3>
-        {feed.length > 0 ? (
-          <div className="flex flex-col gap-7">
-            {feed.map((post) => (
-              <PostCard key={post.id} post={post} currentUserId={user.id} />
-            ))}
-          </div>
-        ) : (
-          <div className="rounded-2xl bg-studio-surface p-10 text-center shadow-soft">
-            <p className="text-sm text-studio-muted">這位創作者還沒有發布任何貼文。</p>
-          </div>
-        )}
+        {/* Work — a thumbnail wall with category tabs. The tabs carry their own
+            empty states, so there is no feed.length check here. */}
+        <ProfileGallery posts={feed} currentUserId={user.id} />
       </main>
     </>
   )
