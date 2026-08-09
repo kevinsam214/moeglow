@@ -3,9 +3,9 @@
 import type React from 'react'
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Check, Eye, EyeOff, KeyRound, Loader2, Lock, X } from 'lucide-react'
-import { cn } from '@/lib/utils'
+import { Eye, EyeOff, KeyRound, Loader2, Lock, X } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
+import { Toast } from '@/components/studio/toast'
 
 /** Matches the rule the /reset-password flow already enforces. */
 const MIN_PASSWORD_LENGTH = 6
@@ -308,39 +308,3 @@ function PasswordField({
   )
 }
 
-/**
- * Success notice. Auto-dismisses, but stays long enough to read, and is
- * announced to screen readers via role="status".
- *
- * z-[60] so it clears the dialog layer (z-50) if one is ever open behind it.
- */
-function Toast({ text, onDismiss }: { text: string; onDismiss: () => void }) {
-  useEffect(() => {
-    const timer = setTimeout(onDismiss, 5000)
-    return () => clearTimeout(timer)
-  }, [onDismiss])
-
-  return createPortal(
-    <div
-      role="status"
-      className={cn(
-        'fixed bottom-6 left-1/2 z-[60] flex -translate-x-1/2 items-center gap-3 rounded-full',
-        'bg-studio-ink px-5 py-3 text-sm font-medium text-white shadow-[0_12px_32px_-8px_rgba(45,45,45,0.6)]',
-      )}
-    >
-      <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-400/20 text-emerald-300">
-        <Check className="h-3 w-3" strokeWidth={3} aria-hidden="true" />
-      </span>
-      {text}
-      <button
-        type="button"
-        onClick={onDismiss}
-        aria-label="關閉提示"
-        className="ml-1 shrink-0 text-white/50 transition-colors hover:text-white"
-      >
-        <X className="h-3.5 w-3.5" strokeWidth={2.5} aria-hidden="true" />
-      </button>
-    </div>,
-    document.body,
-  )
-}

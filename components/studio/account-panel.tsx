@@ -2,7 +2,6 @@ import type React from 'react'
 import {
   AlertTriangle,
   CreditCard,
-  Link2,
   Mail,
   PauseCircle,
   Receipt,
@@ -11,6 +10,7 @@ import {
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { ChangePasswordButton } from '@/components/studio/change-password-button'
+import { ManageIdentitiesButton } from '@/components/studio/manage-identities-button'
 
 /**
  * The 帳戶 tab: email and sign-in, billing, payouts, and the danger zone.
@@ -119,7 +119,7 @@ function EmailAndSignInCard({
       <SettingsRow
         label="第三方登入"
         description="綁定後可用該服務一鍵登入，也能解除已綁定的服務。"
-        action={<PlaceholderAction icon={<Link2 className="h-4 w-4" />}>管理綁定</PlaceholderAction>}
+        action={<ManageIdentitiesButton />}
       />
     </SettingsCard>
   )

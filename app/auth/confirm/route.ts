@@ -20,9 +20,16 @@ export async function GET(request: NextRequest) {
   const type = searchParams.get('type') as EmailOtpType | null
   const code = searchParams.get('code')
   const next = searchParams.get('next') ?? '/reset-password'
+  // Where to land when the token is bad. Defaults to the password-recovery
+  // path this route was written for; identity linking passes the settings page,
+  // since dumping someone on 忘記密碼 after a failed Google link makes no sense.
+  const errorNext = searchParams.get('error_next') ?? '/forgot-password?error=invalid_link'
 
   // Only allow relative in-app redirects to avoid an open-redirect.
   const safeNext = next.startsWith('/') ? next : '/reset-password'
+  const safeErrorNext = errorNext.startsWith('/')
+    ? errorNext
+    : '/forgot-password?error=invalid_link'
 
   const supabase = await createClient()
 
@@ -35,5 +42,5 @@ export async function GET(request: NextRequest) {
   }
 
   // Token missing, invalid, or expired.
-  return NextResponse.redirect(`${origin}/forgot-password?error=invalid_link`)
+  return NextResponse.redirect(`${origin}${safeErrorNext}`)
 }
