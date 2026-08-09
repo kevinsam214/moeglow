@@ -2,7 +2,6 @@ import type React from 'react'
 import {
   AlertTriangle,
   CreditCard,
-  KeyRound,
   Link2,
   Mail,
   PauseCircle,
@@ -11,17 +10,19 @@ import {
   Wallet,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { ChangePasswordButton } from '@/components/studio/change-password-button'
 
 /**
  * The 帳戶 tab: email and sign-in, billing, payouts, and the danger zone.
  *
- * A frame, deliberately. Every control that would move money, change a
- * credential or close an account is rendered disabled and labelled 即將推出,
- * because the systems behind them do not exist yet — there is no payment
- * provider (see subscribeToCreator, which grants access with no charge) and no
- * payout rail. What IS real is shown as real: the bound email and the sign-in
- * methods come from the auth session rather than being mocked, so this page
- * never tells the reader something untrue about their own account.
+ * Mostly still a frame. 修改密碼 is live; everything that would move money or
+ * close an account is rendered disabled and labelled 即將推出, because the
+ * systems behind those do not exist yet — there is no payment provider (see
+ * subscribeToCreator, which grants access with no charge) and no payout rail.
+ *
+ * What IS real is shown as real: the bound email and the sign-in methods come
+ * from the auth session rather than being mocked, so this page never tells the
+ * reader something untrue about their own account.
  */
 export function AccountPanel({
   email,
@@ -70,6 +71,10 @@ function EmailAndSignInCard({
   emailVerified: boolean
   loginProviders: string[]
 }) {
+  // An email/password account has an existing password to verify; a
+  // third-party-only account is setting one for the first time.
+  const hasPassword = loginProviders.includes('email')
+
   return (
     <SettingsCard
       icon={<Mail className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />}
@@ -101,8 +106,14 @@ function EmailAndSignInCard({
 
       <SettingsRow
         label="密碼"
-        description="定期更換密碼可降低帳號被盜用的風險。"
-        action={<PlaceholderAction icon={<KeyRound className="h-4 w-4" />}>修改密碼</PlaceholderAction>}
+        description={
+          hasPassword
+            ? '定期更換密碼可降低帳號被盜用的風險。'
+            : '你目前使用第三方服務登入，尚未設定密碼。'
+        }
+        action={
+          <ChangePasswordButton email={email} requiresCurrentPassword={hasPassword} />
+        }
       />
 
       <SettingsRow
