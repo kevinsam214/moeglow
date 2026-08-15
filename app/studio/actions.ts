@@ -31,6 +31,13 @@ export type ActionResult = { ok: true } | { ok: false; error: string }
  * until a payment provider exists; at that point the write should move behind
  * a webhook running as the service role, and 0006's fan-writable policies
  * should be dropped.
+ *
+ * That webhook is also where the revenue split belongs. It should call
+ * public.record_subscription_charge(fan, creator, gross) from 0014, which reads
+ * the creator's commission_rate server-side and snapshots it onto the charge.
+ * Deliberately not called here: no money moves in this function, and
+ * record_subscription_charge is granted to service_role only, so a user session
+ * cannot record a charge even by accident.
  */
 export async function subscribeToCreator(creatorId: string): Promise<ActionResult> {
   const supabase = await createClient()
