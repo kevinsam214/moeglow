@@ -7,6 +7,7 @@ import { useRouter } from 'next/navigation'
 import { User, Mail, Globe, Camera, Crown } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { createClient } from '@/lib/supabase/client'
+import { revalidateOwnProfilePaths } from '@/app/studio/actions'
 import { AccountPanel } from '@/components/studio/account-panel'
 
 const MAX_AVATAR_BYTES = 2 * 1024 * 1024 // 2 MB — matches the storage bucket limit
@@ -109,6 +110,47 @@ export function AccountSettings({
   )
 }
 
+/**
+ * Did the request fail in transit, rather than being rejected by the database?
+ *
+ * supabase-js reports a thrown fetch through the same `error` shape as a real
+ * PostgREST rejection, so the two are indistinguishable to the caller unless
+ * checked: a transport failure carries no Postgres code, only a JS message like
+ * 「TypeError: Failed to fetch」. The distinction matters because retrying a
+ * 42501 is pointless, while retrying a dropped connection usually succeeds.
+ */
+function isNetworkError(error: { code?: string; message: string }): boolean {
+  return !error.code && /failed to fetch|networkerror|err_|load failed/i.test(error.message)
+}
+
+/**
+ * Turn a PostgREST failure on the profile write into something actionable.
+ *
+ * The raw `message` alone is misleading for the two failures this form actually
+ * hits: a username collision reads as「duplicate key value violates unique
+ * constraint」, and a missing column GRANT (see 0014) reads as a bare
+ * permission error that says nothing about which column or why.
+ */
+function describeProfileError(error: { code?: string; message: string }): string {
+  if (isNetworkError(error)) {
+    return '連線在送出時被中斷，資料並未寫入。請再按一次「儲存變更」。'
+  }
+
+  switch (error.code) {
+    case '23505':
+      // public.users.username is UNIQUE (0001).
+      return '這個顯示名稱已經有人使用了，請換一個。'
+    case '42501':
+      // Column-level UPDATE GRANT from 0014 does not cover a column being written.
+      return '資料庫拒絕寫入（權限不足）。請確認 0014 的 grant update 欄位清單涵蓋此表單寫入的所有欄位。'
+    case '23514':
+      // users_membership_price_nonnegative (0008).
+      return '月費未通過資料庫檢查，必須是 0 或正整數。'
+    default:
+      return `${error.message}${error.code ? `（代碼 ${error.code}）` : ''}`
+  }
+}
+
 function ProfileForm({ initial }: { initial: ProfileInitial }) {
   const router = useRouter()
   const fileInputRef = useRef<HTMLInputElement>(null)
@@ -169,6 +211,7 @@ function ProfileForm({ initial }: { initial: ProfileInitial }) {
           .upload(path, selectedFile, { upsert: true, contentType: selectedFile.type })
 
         if (uploadError) {
+          console.error('[settings] ✖ 頭像上傳失敗', uploadError)
           setMessage({ type: 'error', text: `頭像上傳失敗：${uploadError.message}` })
           return
         }
@@ -180,31 +223,67 @@ function ProfileForm({ initial }: { initial: ProfileInitial }) {
         avatarUrl = `${publicUrl}?v=${Date.now()}`
       }
 
-      // 2) Display name + avatar URL live on the public.users profile row (RLS: own row).
-      //    .select() so we can confirm a row was actually updated (RLS silently
-      //    matches 0 rows otherwise, which would look like a no-op).
-      const { data: updated, error: profileError } = await supabase
-        .from('users')
-        .update({
-          username: displayName.trim(),
-          avatar_url: avatarUrl,
-          bio: bio.trim() || null,
-          membership_price: price,
-        })
-        .eq('id', initial.id)
-        .select('id')
+      // 2) Display name, avatar URL and the 榮譽騎士 price all live on the
+      //    public.users profile row (RLS: own row). NOT on public.creators —
+      //    that is a read-only view (0009) that reads membership_price back out
+      //    of this table, so this row is the single place the price is stored.
+      //
+      //    Every column here must also appear in 0014's `grant update (...)`
+      //    list, or PostgREST rejects the whole statement with 42501.
+      const payload = {
+        username: displayName.trim(),
+        avatar_url: avatarUrl,
+        bio: bio.trim() || null,
+        membership_price: price,
+      }
+      console.log('[settings] → 寫入 public.users', { id: initial.id, ...payload })
+
+      //    membership_price is read back rather than just id: it confirms what
+      //    the database actually stored, instead of only that a row was hit.
+      const runUpdate = () =>
+        supabase.from('users').update(payload).eq('id', initial.id).select('id, membership_price')
+
+      //    Retried once on a transport failure. The avatar upload above hits the
+      //    same *.supabase.co origin moments earlier, so Chrome may reuse a
+      //    pooled HTTP/2 connection the server has already closed — the PATCH
+      //    then dies as ERR_CONNECTION_CLOSED without ever reaching PostgREST.
+      //    Safe to repeat because the update is idempotent: same payload, same
+      //    row, no counters or appends, so a retry cannot double-apply.
+      let result = await runUpdate()
+      if (result.error && isNetworkError(result.error)) {
+        console.warn('[settings] ⚠ 連線中斷，重試寫入一次…', result.error.message)
+        await new Promise((resolve) => setTimeout(resolve, 400))
+        result = await runUpdate()
+      }
+
+      const { data: updated, error: profileError } = result
 
       if (profileError) {
-        setMessage({ type: 'error', text: profileError.message })
+        // code/details/hint are what actually identify the failure; the old
+        // code discarded all three and showed only `message`.
+        console.error('[settings] ✖ 寫入 public.users 失敗', {
+          code: profileError.code,
+          message: profileError.message,
+          details: profileError.details,
+          hint: profileError.hint,
+        })
+        setMessage({ type: 'error', text: describeProfileError(profileError) })
         return
       }
       if (!updated || updated.length === 0) {
+        // No error but no row: RLS matched nothing, so the row does not exist
+        // (an account predating the signup trigger) or the id is not yours.
+        console.error('[settings] ✖ 寫入影響 0 列 — RLS 未匹配任何資料列', {
+          id: initial.id,
+        })
         setMessage({
           type: 'error',
           text: '找不到你的個人資料列，無法儲存（請確認 public.users 是否有你的資料）。',
         })
         return
       }
+
+      console.log('[settings] ✔ 寫入成功，資料庫回傳', updated[0])
 
       // 3) Country goes into auth user_metadata (no schema change needed); email
       //    change is applied only when it actually changed (triggers a confirm mail).
@@ -215,11 +294,24 @@ function ProfileForm({ initial }: { initial: ProfileInitial }) {
       })
 
       if (authError) {
+        // The profile row above is already committed at this point — only the
+        // country/email half failed, which is why this is a distinct message.
+        console.error('[settings] ✖ auth.updateUser 失敗（個人資料列已儲存）', authError)
         setMessage({ type: 'error', text: authError.message })
         return
       }
 
       setSelectedFile(null)
+
+      // Two steps, because they clear different caches. refresh() only covers
+      // the current route (/studio/settings); the 月費 is also read back on
+      // /studio/explore (via public.creators) and the profile page, whose
+      // cached payloads only this Server Action can expire.
+      const revalidated = await revalidateOwnProfilePaths()
+      if (!revalidated.ok) {
+        console.warn('[settings] ⚠ 快取失效失敗，其他頁面可能仍顯示舊資料', revalidated.error)
+      }
+
       // Re-render server components (layout sidebar + studio header) with new data.
       router.refresh()
 

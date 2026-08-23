@@ -338,6 +338,37 @@ export async function deleteComment(commentId: string): Promise<ActionResult> {
   return { ok: true }
 }
 
+/**
+ * Expire the cached routes that render another view of your own profile row.
+ *
+ * The 帳號設定 form writes public.users straight from the browser rather than
+ * through a Server Action, so it can only call router.refresh() — and that
+ * "clears the Client Cache for the current route" only, i.e. /studio/settings.
+ * The 月費 it just saved is read back through public.creators on /studio/explore
+ * and public.users on the profile page, so without this those routes keep
+ * serving the old price and the save looks like it never happened.
+ *
+ * Same four paths as the membership actions above; the profile one is pinned to
+ * the caller's own id, which is also why this takes no arguments — nothing here
+ * is caller-supplied, so there is nothing to validate.
+ */
+export async function revalidateOwnProfilePaths(): Promise<ActionResult> {
+  const supabase = await createClient()
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+
+  if (!user) {
+    return { ok: false, error: '請先登入。' }
+  }
+
+  revalidatePath('/studio')
+  revalidatePath('/studio/explore')
+  revalidatePath('/studio/following')
+  revalidatePath(`/studio/profile/${user.id}`)
+  return { ok: true }
+}
+
 /** Cancel a subscription. The row is kept so the history survives. */
 export async function unsubscribeFromCreator(creatorId: string): Promise<ActionResult> {
   const supabase = await createClient()

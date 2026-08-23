@@ -3,12 +3,24 @@
 import Link from 'next/link'
 import Image from 'next/image'
 import { usePathname } from 'next/navigation'
-import { Home, Compass, Heart, Bookmark, Bell, Settings, Sparkles, LogOut } from 'lucide-react'
+import {
+  Home,
+  Compass,
+  Heart,
+  Bookmark,
+  Bell,
+  Settings,
+  ShieldCheck,
+  Sparkles,
+  LogOut,
+} from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { signOut } from '@/app/studio/actions'
 
 type StudioSidebarProps = {
   user: { name: string; email: string; avatarUrl?: string | null }
+  /** Renders the 管理員專區 entry. Not access control — see the layout's note. */
+  isAdmin?: boolean
 }
 
 const NAV_ITEMS = [
@@ -20,8 +32,11 @@ const NAV_ITEMS = [
   { href: '/studio/settings', label: '設定', icon: Settings },
 ]
 
-export function StudioSidebar({ user }: StudioSidebarProps) {
+const ADMIN_NAV_ITEM = { href: '/studio/admin', label: '管理員專區', icon: ShieldCheck }
+
+export function StudioSidebar({ user, isAdmin = false }: StudioSidebarProps) {
   const pathname = usePathname()
+  const navItems = isAdmin ? [...NAV_ITEMS, ADMIN_NAV_ITEM] : NAV_ITEMS
 
   return (
     <div className="flex h-full flex-col px-5 py-7">
@@ -37,7 +52,7 @@ export function StudioSidebar({ user }: StudioSidebarProps) {
 
       {/* Nav */}
       <nav className="mt-8 flex flex-col gap-1">
-        {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
+        {navItems.map(({ href, label, icon: Icon }) => {
           const active = pathname === href
           return (
             <Link

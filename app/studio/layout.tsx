@@ -46,11 +46,17 @@ export default async function StudioLayout({ children }: { children: React.React
     avatarUrl: profile?.avatar_url ?? null,
   }
 
+  // Decides only whether the 管理員專區 link is rendered. Hiding the link is not
+  // the access control — /studio/admin re-checks this and 404s, and RLS (0015)
+  // gates the write itself. Via the SECURITY DEFINER helper because 0014 grants
+  // no SELECT on users.is_admin.
+  const { data: isAdmin } = await supabase.rpc('is_admin')
+
   return (
     <div className="min-h-screen bg-studio-bg font-sans text-studio-ink">
       <div className="mx-auto flex max-w-[1400px]">
         <div className="sticky top-0 hidden h-screen w-[280px] shrink-0 border-r border-studio-line lg:block">
-          <StudioSidebar user={sidebarUser} />
+          <StudioSidebar user={sidebarUser} isAdmin={Boolean(isAdmin)} />
         </div>
         <div className="flex min-w-0 flex-1 flex-col">{children}</div>
       </div>
